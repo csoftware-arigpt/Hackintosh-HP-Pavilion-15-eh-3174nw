@@ -91,8 +91,8 @@ keepsyms=1 debug=0x100 watchdog=0 -NRedDPDelay alcid=13 alcverbs=1 \
 | SMCAMDProcessor | 1 | CPU frequency/power sensors (plugin) |
 | AppleALC | 1.9.8 | Audio |
 | AirPort_RTW89 | 0.5.0 + IO80211FamilyLegacy + IOSkywalkFamily | Realtek Wi-Fi |
-| BlueToolFixup | 2.7.2 | Bluetooth (currently not working) |
-| RealtekBluetoothFirmware | 1.0.2 | BT firmware loader (currently not working) |
+| BlueToolFixup | 2.7.2 | Bluetooth stack fix-ups (working) |
+| RealtekBluetoothFirmware | 1.0.2 | RTL8852BE BT firmware loader (working) |
 | AMFIPass | 1.4.1 | Kext signature enforcement relaxation |
 | AppleMCEReporterDisabler | 1.2 | Prevents AppleMCEReporter panic on AMD |
 | BrightnessKeys | 1.0.3 | Brightness hotkeys |
