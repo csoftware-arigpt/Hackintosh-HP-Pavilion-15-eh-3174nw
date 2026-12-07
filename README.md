@@ -23,8 +23,10 @@ Working EFI folder for running macOS on **HP Pavilion 15-eh3174nw** (AMD Ryzen 7
 | Display | 15.6" 1920×1080 @60 Hz |
 | RAM | 32 GB DDR4-3200 (2 × 16 GB) |
 | Wi-Fi | Realtek RTL8852BE (802.11ac) — via **AirPort_RTW89** |
-| Bluetooth | Realtek RTL8852BE (BT part) — **not working**, see below |
-| Audio | Realtek onboard — via **AppleALC**, layout `alcid=21` |
+| Bluetooth | Realtek RTL8852BE (BT part) — via **RealtekBluetoothFirmware** + **BlueToolFixup** |
+| Audio | Realtek ALC287 — via **AppleALC**, layout `alcid=13` |
+| Microphone | ACP digital PDM array (`1022:15e2`) — via **AMDMicrophone Continuity** |
+| Webcam | HP Wide Vision HD (UVC, up to 720p30, no built-in mic) |
 | SSD | SAMSUNG MZVL41T0HBLB-00BH1 — 1 TB NVMe, TRIM: yes (via **NVMeFix**) |
 | SMBIOS | `MacBookPro16,2` |
 
@@ -40,24 +42,33 @@ Working EFI folder for running macOS on **HP Pavilion 15-eh3174nw** (AMD Ryzen 7
 | USB | ✅ Works | USBToolBox map (`UTBMap.kext`) |
 | NVMe | ✅ Works | NVMeFix |
 | Battery status | ✅ Works | ECEnabler + SMCBatteryManager |
-| Brightness keys | ✅ Works | BrightnessKeys + SSDT-PNLF |
+| Microphone | ✅ Works | AMDMicrophone Continuity (ACP), see [`docs/audio-mic.md`](docs/audio-mic.md) |
+| Webcam | ✅ Works | UVC; Photo Booth crashes (OpenGL) — use QuickTime/FaceTime/browser |
+| Brightness | ❌ **Not controllable** | No hardware backlight path through NootedRed; `IODisplay` returns unsupported |
 | Ambient light sensor | ✅ Works | Stub SSDT-ALS0 + SMCLightSensor |
-| **CPU — Turbo Boost** | ⚠️ **Partial** | Runs at base **2.0 GHz only, no boost** (see [known issues](docs/known-issues.md)) |
+| **CPU — Turbo Boost** | ✅ Works | AMDRyzenCPUPowerManagement + SMCAMDProcessor; 1.6–4.4 GHz, see [`docs/power-management.md`](docs/power-management.md) |
 | **Graphics** | ⚠️ **Partial** | Metal 3 works, but with glitches — see [known issues](docs/known-issues.md) |
 | **Sleep / wake** | ❌ **Broken** | Sleep does not work — see [known issues](docs/known-issues.md) |
-| **Bluetooth** | ❌ **Broken** | RTL8852BE BT part not initialized, see [known issues](docs/known-issues.md) |
+| Bluetooth | ✅ Works | RTL8852BE (BT) via RealtekBluetoothFirmware + BlueToolFixup, boot-args `-btlfxboardid -btlfxallowanyaddr` |
 
-Note: `About This Mac` shows fake values ("Intel Xeon W", "13-inch 2020") — that's the `MacBookPro16,2` SMBIOS spoof and intentional `ProcessorType` override, it is **harmless and expected** on an AMD hackintosh.
+Note: `About This Mac` shows the real CPU name **AMD Ryzen 7 7730U** (RestrictEvents `revpatch=cpuname` + `revcpuname` NVRAM). The **Processor Speed 2 GHz** line is still SMBIOS cosmetic — the real clocks are 1.6–4.4 GHz (see [`docs/power-management.md`](docs/power-management.md)). The `MacBookPro16,2` identifier itself is the SMBIOS spoof and is expected on an AMD hackintosh.
 
 ## Boot-args used
 
 ```
-keepsyms=1 debug=0x100 watchdog=0 -NRedDPDelay alcid=21 alcverbs=1
+keepsyms=1 debug=0x100 watchdog=0 -NRedDPDelay alcid=13 alcverbs=1 \
+  -btlfxboardid -btlfxallowanyaddr -vi2c-force-polling \
+  revpatch=cpuname revcpu=1
 ```
 
 * `-NRedDPDelay` — NootedRed: delays DP handshake (external display quirk)
-* `alcid=21 alcverbs=1` — AppleALC layout for this sound card
-* SIP is set to partial (`csr-active-config = 0x0B0B`) to allow NootedRed/Wifi legacy loading
+* `alcid=13 alcverbs=1` — AppleALC layout for ALC287 (speakers + jack); the ACP
+  microphone is handled separately by AMDMicrophone Continuity
+* `-btlfxboardid -btlfxallowanyaddr` — Realtek BT firmware fix-ups (RTL8852BE)
+* `-vi2c-force-polling` — VoodooI2C polling workaround for the touchpad
+* `revpatch=cpuname revcpu=1` — RestrictEvents: real CPU name in System Information
+* SIP is set to partial (`csr-active-config = 0x0A0B`) to allow NootedRed / legacy
+  Wi-Fi / the unsigned AMDMicrophone kext
 
 ## ACPI
 
@@ -73,8 +84,11 @@ keepsyms=1 debug=0x100 watchdog=0 -NRedDPDelay alcid=21 alcverbs=1
 | Kext | Version | Purpose |
 |---|---|---|
 | Lilu | 1.7.2 | Patcher base (required) |
+| RestrictEvents | 1.1.6 | Real CPU name in System Information (`revpatch=cpuname`) |
 | VirtualSMC | 1.3.8 | SMC emulation |
 | NootedRed | 0.8.10 | AMD Renoir/Barcelo iGPU driver |
+| AMDRyzenCPUPowerManagement | 0.7.2 | AMD P-states / Turbo Boost |
+| SMCAMDProcessor | 1 | CPU frequency/power sensors (plugin) |
 | AppleALC | 1.9.8 | Audio |
 | AirPort_RTW89 | 0.5.0 + IO80211FamilyLegacy + IOSkywalkFamily | Realtek Wi-Fi |
 | BlueToolFixup | 2.7.2 | Bluetooth (currently not working) |
@@ -95,6 +109,25 @@ keepsyms=1 debug=0x100 watchdog=0 -NRedDPDelay alcid=21 alcverbs=1
 
 * [`docs/serial-generation-guide.md`](docs/serial-generation-guide.md) — how to generate your own Serial / MLB / ROM / UUID and fill `config.plist`
 * [`docs/known-issues.md`](docs/known-issues.md) — what is broken, why, and possible fixes
+* [`docs/audio-mic.md`](docs/audio-mic.md) — ACP microphone via AMDMicrophone Continuity (install, build without Xcode, rollback)
+* [`docs/power-management.md`](docs/power-management.md) — Turbo Boost, battery/lid caps, `amdcpu` and `ampowerd`
+
+## Extra pieces in this repo
+
+| Path | What |
+|---|---|
+| `LibraryExtensions/AMDMicrophoneContinuity.kext` | ACP microphone kext (Generic profile) — install to `/Library/Extensions`, not OC |
+| `tools/amdcpu/` | CLI to read clocks and pin P-states / toggle CPB |
+| `tools/ampowerd/` | root daemon: boost on AC, 1600 MHz cap on battery and with the lid closed |
+
+Known limits:
+
+* **Brightness** cannot be controlled: the panel exposes no usable backlight
+  path through NootedRed (`IODisplay` returns `kIOReturnUnsupported`, MCCS
+  `vblm` writes have no physical effect).
+* **Photo Booth** crashes in `AMDRadeonX5000GLDriver` (OpenGL) — NootedRed
+  limitation; QuickTime, FaceTime, Discord and browsers use AVFoundation/Metal
+  and work with the webcam.
 
 ## Installation
 

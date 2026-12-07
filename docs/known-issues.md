@@ -17,16 +17,12 @@ Things that usually help to try (not yet confirmed working here):
 - Inspect `_PRW` objects of USB/XHC/GLAN in DSDT; add corrected values in a new SSDT
 - Try `sudo pmset -a hibernatemode 0` (avoid deep standby)
 
-## 2. CPU: stuck at base clock (no Turbo Boost) — ⚠️ partial
+## 2. CPU: Turbo Boost — ✅ resolved
 
-CPU works, but it only runs at the base **2.0 GHz** — the 4.5 GHz boost is never engaged.
-
-Possible angles to investigate:
-
-- SSDT-PLUG-ALT: this build uses an HP-specific (`8BC7`) variant; make sure its `PerfTune` / `MPC[…]`-style objects actually match this DSDT
-- ForgedInvariant — already loaded (1.5.0), but boost on Ryzen needs correct `_PPC`/frequency reporting; check with `log show --last 1m --predicate 'process contains "kernel"' | grep -i amd`
-- Try kernel flag `-disablecpufix`? — no, the AMD kernel currently has no "turbo switch"; real fix is in AMDRyzenCPUPowerManagement (ChefKiss fork)
-- On some Barcelo platforms boost is toggled by `Booter → quirks.js`-type code with `ProvideCurrentCpuInfo`
+Boost works with `AMDRyzenCPUPowerManagement` + `SMCAMDProcessor` loaded
+(enabled in `Kernel/Add` after `SMCBatteryManager`). Frequencies swing
+1.6–4.4 GHz; `docs/power-management.md` describes the optional `ampowerd`
+daemon that caps the CPU at 1600 MHz on battery / closed lid.
 
 ## 3. Graphics — ⚠️ partial
 
@@ -39,16 +35,11 @@ Known/typical NootedRed limitations on Renoir/Barcelo:
 - Cosmetic: 512 MB VRAM is reported instead of real carve-out
 - Occasional issues with hardware video decode rates are common
 
-## 4. Bluetooth — ❌ broken
+## 4. Bluetooth — ✅ resolved
 
-RTL8852BE's Bluetooth part (USB-connected) is not initialized by
-`RealtekBluetoothFirmware.kext` + `BlueToolFixup.kext` on Sequoia.
-
-Realistic options:
-
-1. Replace the Wi-Fi card with an Intel AX200/AX210 (needs `itlwm`/`OpenIntelWireless-Bluetooth`) — the standard real fix for Realtek cards
-2. Use a supported USB BT dongle (Broadcom BCM20702A1 is easiest)
-3. Keep watching the `RealtekBluetoothFirmware` GitHub for Sequoia fixes
+RTL8852BE Bluetooth works via `RealtekBluetoothFirmware.kext` +
+`BlueToolFixup.kext` with boot-args `-btlfxboardid -btlfxallowanyaddr`
+(pairing, audio, RFCOMM/SPP all functional).
 
 ## 5. Wi-Fi — works, legacy stack
 
